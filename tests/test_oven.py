@@ -1,3 +1,4 @@
+import json
 from collections.abc import Callable
 
 import pytest
@@ -8,6 +9,8 @@ from whirlpool.appliancesmanager import AppliancesManager
 from whirlpool.auth import Auth
 from whirlpool.backendselector import BackendSelector
 from whirlpool.oven import Cavity, CavityState, CookMode, KitchenTimerState, Oven
+
+from . import DATA_DIR
 
 
 async def test_attributes(appliances_manager: AppliancesManager):
@@ -188,3 +191,39 @@ async def test_setters(
     # assert args and length
     aiointercept_mock.assert_called_with(**post_request_call_kwargs)
     assert len(aiointercept_mock.requests[("POST", URL(url))]) == 1
+
+
+@pytest.mark.parametrize(
+    ("lower_state", "lower_odometer", "lower_exists"),
+    [
+        # Single-cavity ranges (e.g. WFE975H0HZ) report an idle, never-used
+        # lower cavity instead of "not present".
+        ("0", "0", False),
+        ("0", "12", True),
+        ("1", "0", True),
+        ("2", "0", True),
+        ("4", "54", False),
+    ],
+)
+async def test_lower_cavity_exists_only_when_reported_or_used(
+    appliances_manager: AppliancesManager,
+    backend_selector: BackendSelector,
+    aiointercept_mock: aiointercept,
+    lower_state: str,
+    lower_odometer: str,
+    lower_exists: bool,
+):
+    oven = appliances_manager.ovens[0]
+    with open(DATA_DIR / "mock_data.json") as f:
+        payload = json.load(f)[oven.said]
+    attributes = payload["attributes"]
+    attributes["OvenLowerCavity_OpStatusState"]["value"] = lower_state
+    attributes["OvenLowerCavity_CycleStatusOdometer"]["value"] = lower_odometer
+
+    aiointercept_mock.get(
+        backend_selector.get_appliance_data_url(oven.said), payload=payload
+    )
+    assert await oven.fetch_data()
+
+    assert oven.get_oven_cavity_exists(Cavity.Upper) is True
+    assert oven.get_oven_cavity_exists(Cavity.Lower) is lower_exists
