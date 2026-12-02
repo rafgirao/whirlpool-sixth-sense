@@ -21,12 +21,15 @@ LOGGER = logging.getLogger(__name__)
 
 ATTR_DISPLAY_BRIGHTNESS = "Sys_DisplaySetBrightnessPercent"
 ATTR_CONTROL_LOCK = "Sys_OperationSetControlLock"
+ATTR_REMOTE_CONTROL_ENABLED = "XCat_RemoteSetRemoteControlEnable"
 ATTR_SABBATH_MODE = "Sys_OperationSetSabbathModeEnabled"
 
 ATTR_POSTFIX_DOOR_OPEN_STATUS = "OpStatusDoorOpen"
 ATTR_POSTFIX_LIGHT_STATUS = "DisplaySetLightOn"
 ATTR_POSTFIX_TARGET_TEMP = "CycleSetTargetTemp"
 ATTR_POSTFIX_TEMP = "DisplStatusDisplayTemp"
+ATTR_POSTFIX_COOK_TIME_REMAINING = "TimeStatusCookTimeRemaining"
+ATTR_POSTFIX_MEAT_PROBE_TEMP = "DisplStatusMeatProbeDisplayTemp"
 ATTR_POSTFIX_COOK_TIME = "TimeStatusCycleTimeElapsed"
 ATTR_POSTFIX_STATUS_STATE = "OpStatusState"
 ATTR_POSTFIX_COOK_MODE = "CycleSetCommonMode"
@@ -332,3 +335,23 @@ class Oven(BaseOven, Appliance):
         return await self.send_attributes(
             {ATTR_SABBATH_MODE: self.bool_to_attr_value(on)}
         )
+
+    @override
+    def get_remote_control_enabled(self) -> bool | None:
+        return self.attr_value_to_bool(self._get_attribute(ATTR_REMOTE_CONTROL_ENABLED))
+
+    @override
+    def get_cook_time_remaining(self, cavity: Cavity = Cavity.Upper) -> int | None:
+        return self._get_int_attribute(
+            CAVITY_PREFIX_MAP[cavity] + "_" + ATTR_POSTFIX_COOK_TIME_REMAINING
+        )
+
+    @override
+    def get_meat_probe_temp(self, cavity: Cavity = Cavity.Upper) -> float | None:
+        reported_temp = self._get_int_attribute(
+            CAVITY_PREFIX_MAP[cavity] + "_" + ATTR_POSTFIX_MEAT_PROBE_TEMP
+        )
+        if reported_temp is None or reported_temp == 0:
+            return None
+
+        return reported_temp / 10

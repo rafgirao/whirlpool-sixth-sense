@@ -160,3 +160,15 @@ class Oven(Appliance, ABC):
     @abstractmethod
     async def set_sabbath_mode(self, on: bool) -> bool:
         pass
+
+    @abstractmethod
+    def get_remote_control_enabled(self) -> bool | None:
+        pass
+
+    @abstractmethod
+    def get_cook_time_remaining(self, cavity: Cavity = Cavity.Upper) -> int | None:
+        pass
+
+    @abstractmethod
+    def get_meat_probe_temp(self, cavity: Cavity = Cavity.Upper) -> float | None:
+        pass

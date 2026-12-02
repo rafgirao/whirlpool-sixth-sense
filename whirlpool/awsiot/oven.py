@@ -105,3 +105,15 @@ class Oven(BaseOven, Appliance):
     @override
     async def set_sabbath_mode(self, on: bool) -> bool:
         raise NotImplementedError()
+
+    @override
+    def get_remote_control_enabled(self) -> bool | None:
+        raise NotImplementedError()
+
+    @override
+    def get_cook_time_remaining(self, cavity: Cavity = Cavity.Upper) -> int | None:
+        raise NotImplementedError()
+
+    @override
+    def get_meat_probe_temp(self, cavity: Cavity = Cavity.Upper) -> float | None:
+        raise NotImplementedError()

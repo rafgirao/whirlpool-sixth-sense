@@ -1,6 +1,8 @@
 import json
 from collections.abc import Callable
+from unittest.mock import Mock
 
+import aiohttp
 import pytest
 from aiointercept import aiointercept
 from yarl import URL
@@ -8,7 +10,9 @@ from yarl import URL
 from whirlpool.appliancesmanager import AppliancesManager
 from whirlpool.auth import Auth
 from whirlpool.backendselector import BackendSelector
+from whirlpool.httpapi.oven import Oven as HttpOven
 from whirlpool.oven import Cavity, CavityState, CookMode, KitchenTimerState, Oven
+from whirlpool.types import ApplianceInfo
 
 from . import DATA_DIR
 
@@ -227,3 +231,78 @@ async def test_lower_cavity_exists_only_when_reported_or_used(
 
     assert oven.get_oven_cavity_exists(Cavity.Upper) is True
     assert oven.get_oven_cavity_exists(Cavity.Lower) is lower_exists
+
+
+@pytest.fixture
+def oven_with_data(backend_selector: BackendSelector) -> HttpOven:
+    oven = HttpOven(
+        backend_selector,
+        Mock(spec=Auth),
+        Mock(spec=aiohttp.ClientSession),
+        ApplianceInfo("oven", "Oven", "oven", "WFE975H0HZ", "serial"),
+    )
+    oven._data_dict = {"attributes": {}}
+    return oven
+
+
+@pytest.mark.parametrize(
+    ("raw_value", "expected"), [("0", False), ("1", True), (None, None)]
+)
+def test_remote_control_enabled(
+    oven_with_data: HttpOven,
+    raw_value: str | None,
+    expected: bool | None,
+):
+    oven = oven_with_data
+    payload = oven._data_dict
+    attribute = "XCat_RemoteSetRemoteControlEnable"
+    payload["attributes"].pop(attribute, None)
+    if raw_value is not None:
+        payload["attributes"][attribute] = {"value": raw_value}
+    assert oven.get_remote_control_enabled() is expected
+
+
+@pytest.mark.parametrize("cavity", [Cavity.Upper, Cavity.Lower])
+@pytest.mark.parametrize(
+    ("raw_value", "expected"), [("123", 123), ("0", 0), (None, None)]
+)
+def test_cook_time_remaining(
+    oven_with_data: HttpOven,
+    cavity: Cavity,
+    raw_value: str | None,
+    expected: int | None,
+):
+    oven = oven_with_data
+    payload = oven._data_dict
+    prefix = "OvenUpperCavity" if cavity == Cavity.Upper else "OvenLowerCavity"
+    attribute = f"{prefix}_TimeStatusCookTimeRemaining"
+    payload["attributes"].pop(attribute, None)
+    payload["attributes"].pop(f"{prefix}_TimeStatusCycleTimeElapsed", None)
+    payload["attributes"][f"{prefix}_TimeSetCookTimeSet"] = {"value": "600"}
+    if raw_value is not None:
+        payload["attributes"][attribute] = {"value": raw_value}
+    assert oven.get_cook_time_remaining(cavity) == expected
+    if cavity == Cavity.Upper:
+        assert oven.get_cook_time_remaining() == expected
+
+
+@pytest.mark.parametrize("cavity", [Cavity.Upper, Cavity.Lower])
+@pytest.mark.parametrize(
+    ("raw_value", "expected"), [("637", 63.7), ("0", None), (None, None)]
+)
+def test_meat_probe_temp(
+    oven_with_data: HttpOven,
+    cavity: Cavity,
+    raw_value: str | None,
+    expected: float | None,
+):
+    oven = oven_with_data
+    payload = oven._data_dict
+    prefix = "OvenUpperCavity" if cavity == Cavity.Upper else "OvenLowerCavity"
+    attribute = f"{prefix}_DisplStatusMeatProbeDisplayTemp"
+    payload["attributes"].pop(attribute, None)
+    if raw_value is not None:
+        payload["attributes"][attribute] = {"value": raw_value}
+    assert oven.get_meat_probe_temp(cavity) == expected
+    if cavity == Cavity.Upper:
+        assert oven.get_meat_probe_temp() == expected
