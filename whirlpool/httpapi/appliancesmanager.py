@@ -100,6 +100,7 @@ class AppliancesManager:
             "ddm_cooking_bio_std_meat_probe_indigo_v2",
             "ddm_cooking_bio_std_meat_probe_indigo_bk_v2",
             "ddm_cooking_ka_trs_bio_single_v1",
+            "ddm_cooking_vesta_v1",  # <-- US freestanding ranges (WFE975H0HZ)
         ]
 
         LOGGER.debug("Adding appliance %s", appliance_data)
