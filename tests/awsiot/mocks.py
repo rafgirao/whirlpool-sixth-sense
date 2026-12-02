@@ -119,6 +119,8 @@ def mock_aws_http_api(
     http_mock: aiointercept,
     backend_selector: BackendSelector,
     things: list[dict[str, Any]],
+    *,
+    things_status: int = 200,
 ) -> None:
     """Register wire-level mocks for the AWS-side HTTP endpoints."""
     http_mock.post(
@@ -146,6 +148,18 @@ def mock_aws_http_api(
 
     group_name = COGNITO_IDENTITY_ID.split(":")[1]
     things_url = f"https://{AWS_IOT_ENDPOINT}/thing-groups/{group_name}/things"
+    if things_status != 200:
+        http_mock.get(
+            things_url,
+            status=things_status,
+            payload={
+                "message": "Cannot find requested thing group for accountId: "
+                f"test-account and thing group name: {group_name}"
+            },
+            repeat=True,
+        )
+        return
+
     thing_names = [thing["thingName"] for thing in things]
     if len(thing_names) > 1:
         # Split into two pages when there is more than one thing to test pagination

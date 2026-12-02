@@ -60,6 +60,10 @@ class Things:
                     async with self._session.get(
                         request_url, headers=headers
                     ) as response:
+                        if response.status == 404:
+                            LOGGER.debug("No AWS IoT thing group %s", group_name)
+                            return []
+
                         if response.status != 200:
                             error_text = await response.text()
                             LOGGER.error(

@@ -91,6 +91,8 @@ class AppliancesManager:
         try:
             things = Things(self._aws_auth, self._session)
             things_list = await things.list_things()
+            if not things_list:
+                return False
 
             if not await self._mqtt.connect():
                 LOGGER.error("Failed to connect to MQTT broker")
